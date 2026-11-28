@@ -1,0 +1,583 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RAW Embed Builder</title>
+<meta name="description" content="Crée un embed Discord personnalisé pour le bot RAW, avec aperçu en direct.">
+<link rel="icon" href="raw-logo.gif">
+<style>
+  :root {
+    --bg: #0f1214;
+    --panel: #171b1e;
+    --panel-2: #1e2326;
+    --line: #2a3034;
+    --text: #e6ecea;
+    --muted: #8d9895;
+    --accent: #3beeae;
+    --accent-ink: #062a1d;
+    --danger: #f2555a;
+    --radius: 10px;
+    /* aperçu Discord */
+    --dc-bg: #313338;
+    --dc-embed: #2b2d31;
+    --dc-text: #dbdee1;
+    --dc-muted: #949ba4;
+    --dc-link: #00a8fc;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body { background: var(--bg); color: var(--text); font: 14px/1.5 "Segoe UI", system-ui, -apple-system, sans-serif; }
+  a { color: var(--accent); }
+  button, input, textarea, select { font: inherit; color: inherit; }
+
+  header.top {
+    display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+    padding: 14px 24px; border-bottom: 1px solid var(--line); background: var(--panel);
+    position: sticky; top: 0; z-index: 10;
+  }
+  header.top img { height: 34px; }
+  header.top h1 { font-size: 17px; margin: 0; font-weight: 650; letter-spacing: .01em; }
+  header.top .spacer { flex: 1; }
+  .btn {
+    border: 1px solid var(--line); background: var(--panel-2); border-radius: 8px;
+    padding: 8px 14px; cursor: pointer; font-weight: 600; white-space: nowrap;
+  }
+  .btn:hover { border-color: #3a4246; }
+  .btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+  .btn.primary:hover { filter: brightness(1.07); }
+  .btn.danger { color: var(--danger); }
+  .btn.small { padding: 4px 10px; font-size: 13px; }
+
+  main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0; min-height: calc(100vh - 63px); }
+  .editor { padding: 20px 24px 60px; border-right: 1px solid var(--line); }
+  .preview-wrap { padding: 20px 24px 60px; background: var(--dc-bg); position: sticky; top: 63px; height: calc(100vh - 63px); overflow: auto; }
+  @media (max-width: 900px) {
+    main { grid-template-columns: 1fr; }
+    .editor { border-right: 0; }
+    .preview-wrap { position: static; height: auto; }
+    header.top { padding: 12px 16px; position: static; }
+    .editor, .preview-wrap { padding: 16px; }
+  }
+
+  h2.section { font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin: 0 0 10px; font-weight: 700; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; margin-bottom: 16px; }
+  .card-head { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+  .card-head h3 { margin: 0; font-size: 15px; flex: 1; }
+  .swatch { width: 14px; height: 14px; border-radius: 4px; flex: none; }
+
+  label.f { display: block; margin-bottom: 12px; }
+  label.f > span { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin-bottom: 4px; font-weight: 600; }
+  label.f > span em { font-style: normal; font-weight: 500; }
+  label.f > span em.over { color: var(--danger); }
+  input[type=text], input[type=url], textarea {
+    width: 100%; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; outline: none;
+  }
+  input:focus, textarea:focus { border-color: var(--accent); }
+  textarea { resize: vertical; min-height: 70px; }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .row-3 { display: grid; grid-template-columns: auto 1fr; gap: 10px; align-items: end; }
+  @media (max-width: 520px) { .row { grid-template-columns: 1fr; } }
+  details { border-top: 1px solid var(--line); padding-top: 10px; margin-top: 4px; }
+  details + details { margin-top: 10px; }
+  summary { cursor: pointer; font-weight: 600; margin-bottom: 10px; color: var(--text); }
+  .color-input { display: flex; align-items: center; gap: 8px; }
+  .color-input input[type=color] { width: 42px; height: 38px; padding: 0; border: 1px solid var(--line); border-radius: 8px; background: none; cursor: pointer; }
+  .check { display: flex; align-items: center; gap: 8px; cursor: pointer; margin: 4px 0 12px; }
+  .check input { accent-color: var(--accent); width: 16px; height: 16px; }
+  .field-box { background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; padding: 12px; margin-bottom: 10px; }
+  .field-box .fb-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; font-size: 13px; color: var(--muted); font-weight: 600; }
+  .actions { display: flex; gap: 8px; flex-wrap: wrap; }
+  .hint { color: var(--muted); font-size: 12.5px; }
+  .total { font-size: 12px; color: var(--muted); }
+  .total.over { color: var(--danger); }
+
+  /* ───── Aperçu style Discord ───── */
+  .dc { color: var(--dc-text); font-size: 15px; line-height: 1.375; }
+  .dc-msg { display: flex; gap: 16px; }
+  .dc-avatar { width: 40px; height: 40px; border-radius: 50%; background: #111 center/contain no-repeat; flex: none; }
+  .dc-body { min-width: 0; flex: 1; }
+  .dc-head { display: flex; align-items: center; gap: 6px; margin-bottom: 2px; }
+  .dc-name { color: #fff; font-weight: 600; }
+  .dc-tag { background: #5865f2; color: #fff; font-size: 10px; font-weight: 600; padding: 0 4px; border-radius: 3px; line-height: 15px; }
+  .dc-time { color: var(--dc-muted); font-size: 12px; margin-left: 2px; }
+  .dc-content { overflow-wrap: anywhere; }
+  .dc-embed {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto; max-width: 520px; margin-top: 6px;
+    background: var(--dc-embed); border-left: 4px solid #1e1f22; border-radius: 4px; padding: 8px 16px 16px 12px; gap: 0 16px;
+  }
+  .dc-embed > .e-main { min-width: 0; }
+  .e-author { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 14px; font-weight: 600; color: #fff; }
+  .e-author img { width: 24px; height: 24px; border-radius: 50%; }
+  .e-title { margin-top: 8px; font-weight: 600; color: #fff; font-size: 16px; overflow-wrap: anywhere; }
+  .e-title a { color: var(--dc-link); text-decoration: none; }
+  .e-desc { margin-top: 8px; font-size: 14px; overflow-wrap: anywhere; }
+  .e-fields { display: grid; grid-template-columns: repeat(12, 1fr); gap: 8px; margin-top: 8px; }
+  .e-field { font-size: 14px; min-width: 0; overflow-wrap: anywhere; }
+  .e-field .n { font-weight: 600; color: #fff; margin-bottom: 2px; }
+  .e-thumb { width: 80px; height: 80px; object-fit: contain; border-radius: 4px; margin-top: 8px; }
+  .e-image { grid-column: 1 / -1; max-width: 100%; max-height: 300px; border-radius: 4px; margin-top: 16px; }
+  .e-footer { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 12px; color: var(--dc-muted); }
+  .e-footer img { width: 20px; height: 20px; border-radius: 50%; }
+  .dc a { color: var(--dc-link); text-decoration: none; }
+  .dc a:hover { text-decoration: underline; }
+  .dc code { background: #1e1f22; border-radius: 4px; padding: 0 3px; font-family: Consolas, monospace; font-size: 85%; }
+  .dc pre { background: #1e1f22; border: 1px solid #1e1f22; border-radius: 4px; padding: 7px; margin: 4px 0; white-space: pre-wrap; font-family: Consolas, monospace; font-size: 13px; }
+  .dc .h1 { font-size: 24px; font-weight: 700; color: #fff; margin: 4px 0; line-height: 1.25; }
+  .dc .h2 { font-size: 20px; font-weight: 700; color: #fff; margin: 4px 0; line-height: 1.25; }
+  .dc .h3 { font-size: 16px; font-weight: 700; color: #fff; margin: 4px 0; }
+  .dc .sub { font-size: 12px; color: var(--dc-muted); }
+  .dc .quote { border-left: 4px solid #4e5058; padding-left: 12px; }
+  .dc .li { padding-left: 12px; }
+  .dc .mention { background: rgba(88,101,242,.3); color: #c9cdfb; border-radius: 3px; padding: 0 2px; }
+  .dc .spoiler { background: #1e1f22; color: transparent; border-radius: 3px; cursor: pointer; }
+  .dc .spoiler:hover { color: inherit; background: rgba(255,255,255,.1); }
+  .dc .emoji { width: 1.375em; height: 1.375em; vertical-align: bottom; object-fit: contain; }
+
+  /* Modale code */
+  dialog { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 12px; padding: 20px; width: min(640px, calc(100vw - 32px)); }
+  dialog::backdrop { background: rgba(0,0,0,.6); }
+  dialog h3 { margin: 0 0 6px; }
+  dialog textarea { min-height: 160px; font-family: Consolas, monospace; font-size: 12.5px; word-break: break-all; }
+  ol.steps { padding-left: 20px; margin: 8px 0 14px; color: var(--muted); }
+  ol.steps code { background: var(--bg); padding: 1px 5px; border-radius: 4px; color: var(--text); }
+  .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%) translateY(80px); background: var(--accent); color: var(--accent-ink); padding: 10px 16px; border-radius: 8px; font-weight: 600; transition: transform .25s; z-index: 50; }
+  .toast.show { transform: translateX(-50%) translateY(0); }
+</style>
+</head>
+<body>
+<header class="top">
+  <img src="raw-logo.gif" alt="RAW">
+  <h1>Embed Builder</h1>
+  <div class="spacer"></div>
+  <button class="btn" id="btn-import">Importer un code</button>
+  <button class="btn danger" id="btn-reset">Réinitialiser</button>
+  <button class="btn primary" id="btn-export">Obtenir le code</button>
+</header>
+
+<main>
+  <section class="editor" id="editor"></section>
+  <section class="preview-wrap">
+    <h2 class="section" style="color:#b5bac1">Aperçu</h2>
+    <div class="dc" id="preview"></div>
+  </section>
+</main>
+
+<dialog id="dlg-export">
+  <h3>Ton code d'embed</h3>
+  <ol class="steps">
+    <li>Clique sur <b>Copier</b>.</li>
+    <li>Sur Discord, tape <code>/embed creer</code> (ou <code>/embed modifier</code>).</li>
+    <li>Colle le code dans la fenêtre qui s'ouvre et valide.</li>
+  </ol>
+  <textarea id="export-code" readonly></textarea>
+  <p class="hint" id="export-size"></p>
+  <div class="actions">
+    <button class="btn primary" id="btn-copy">Copier</button>
+    <button class="btn" id="btn-copy-link">Copier le lien d'édition</button>
+    <button class="btn" data-close>Fermer</button>
+  </div>
+</dialog>
+
+<dialog id="dlg-import">
+  <h3>Importer un code</h3>
+  <p class="hint">Colle un code <code>RAW1:…</code> (donné par <code>/embed exporter</code>) ou du JSON Discord.</p>
+  <textarea id="import-code" placeholder="RAW1:…"></textarea>
+  <p class="hint" id="import-error" style="color:var(--danger)"></p>
+  <div class="actions">
+    <button class="btn primary" id="btn-do-import">Importer</button>
+    <button class="btn" data-close>Annuler</button>
+  </div>
+</dialog>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(() => {
+  'use strict';
+
+  const LIMITS = { content: 2000, title: 256, description: 4096, fieldName: 256, fieldValue: 1024, footer: 2048, author: 256, fields: 25, embeds: 10, total: 6000 };
+  const STORAGE_KEY = 'raw-embed-draft';
+  const ACCENT = '#3beeae';
+
+  const newEmbed = () => ({
+    color: ACCENT,
+    author: { name: '', url: '', icon_url: '' },
+    title: '', url: '', description: '',
+    fields: [],
+    thumbnail: '', image: '',
+    footer: { text: '', icon_url: '' },
+    timestamp: false,
+  });
+
+  const sample = () => ({
+    content: '',
+    embeds: [{
+      ...newEmbed(),
+      title: 'Bienvenue sur RAW !',
+      description: 'Voici un **embed personnalisé**.\nModifie les champs de l’éditeur : l’aperçu se met à jour en direct.',
+      fields: [
+        { name: '📜 Règlement', value: 'Respecte les autres membres.', inline: true },
+        { name: '🎫 Support', value: 'Ouvre un ticket si besoin.', inline: true },
+      ],
+      footer: { text: 'RAW', icon_url: '' },
+      timestamp: true,
+    }],
+  });
+
+  let state = sample();
+
+  // ───────── Utilitaires ─────────
+  const $ = (s, r = document) => r.querySelector(s);
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  const isUrl = (u) => /^https?:\/\/\S+$/i.test(u || '');
+  const toast = (msg) => { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('show'), 1800); };
+  const store = {
+    get() { try { return JSON.parse(localStorage.getItem(STORAGE_KEY)); } catch { return null; } },
+    set(v) { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(v)); } catch {} },
+  };
+
+  function getPath(obj, path) { return path.split('.').reduce((o, k) => o?.[k], obj); }
+  function setPath(obj, path, value) {
+    const keys = path.split('.'); const last = keys.pop();
+    keys.reduce((o, k) => o[k], obj)[last] = value;
+  }
+
+  // ───────── Code RAW1 (JSON compressé) ─────────
+  const b64url = (bytes) => {
+    let bin = ''; for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+    return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  };
+  const fromB64url = (s) => {
+    const bin = atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4));
+    return Uint8Array.from(bin, (c) => c.charCodeAt(0));
+  };
+  async function encode(obj) {
+    const stream = new Blob([JSON.stringify(obj)]).stream().pipeThrough(new CompressionStream('deflate-raw'));
+    return 'RAW1:' + b64url(new Uint8Array(await new Response(stream).arrayBuffer()));
+  }
+  async function decode(code) {
+    code = code.trim();
+    if (code.startsWith('{')) return JSON.parse(code);
+    const m = code.match(/^RAW1:([A-Za-z0-9_-]+)$/);
+    if (!m) throw new Error('Code invalide : il doit commencer par RAW1:');
+    const stream = new Blob([fromB64url(m[1])]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+    return JSON.parse(await new Response(stream).text());
+  }
+
+  // ───────── État <-> format Discord ─────────
+  const colorToInt = (hex) => parseInt(hex.replace('#', ''), 16);
+  const intToColor = (n) => '#' + Number(n).toString(16).padStart(6, '0');
+
+  function toPayload(s) {
+    const out = {};
+    if (s.content.trim()) out.content = s.content;
+    out.embeds = s.embeds.map((e) => {
+      const d = {};
+      if (e.color) d.color = colorToInt(e.color);
+      if (e.author.name.trim()) {
+        d.author = { name: e.author.name };
+        if (isUrl(e.author.url)) d.author.url = e.author.url;
+        if (isUrl(e.author.icon_url)) d.author.icon_url = e.author.icon_url;
+      }
+      if (e.title.trim()) d.title = e.title;
+      if (isUrl(e.url) && d.title) d.url = e.url;
+      if (e.description.trim()) d.description = e.description;
+      const fields = e.fields.filter((f) => f.name.trim() || f.value.trim())
+        .map((f) => ({ name: f.name.trim() ? f.name : '​', value: f.value.trim() ? f.value : '​', inline: !!f.inline }));
+      if (fields.length) d.fields = fields;
+      if (isUrl(e.thumbnail)) d.thumbnail = { url: e.thumbnail };
+      if (isUrl(e.image)) d.image = { url: e.image };
+      if (e.footer.text.trim()) {
+        d.footer = { text: e.footer.text };
+        if (isUrl(e.footer.icon_url)) d.footer.icon_url = e.footer.icon_url;
+      }
+      if (e.timestamp) d.timestamp = true; // le bot met l'heure d'envoi
+      return d;
+    }).filter((d) => Object.keys(d).some((k) => k !== 'color'));
+    if (!out.embeds.length) delete out.embeds;
+    return out;
+  }
+
+  function fromPayload(p) {
+    const embeds = (p.embeds ?? []).slice(0, LIMITS.embeds).map((d) => ({
+      color: d.color != null ? intToColor(d.color) : ACCENT,
+      author: { name: d.author?.name ?? '', url: d.author?.url ?? '', icon_url: d.author?.icon_url ?? '' },
+      title: d.title ?? '', url: d.url ?? '', description: d.description ?? '',
+      fields: (d.fields ?? []).map((f) => ({ name: f.name === '​' ? '' : f.name ?? '', value: f.value === '​' ? '' : f.value ?? '', inline: !!f.inline })),
+      thumbnail: d.thumbnail?.url ?? '', image: d.image?.url ?? '',
+      footer: { text: d.footer?.text ?? '', icon_url: d.footer?.icon_url ?? '' },
+      timestamp: !!d.timestamp,
+    }));
+    return { content: p.content ?? '', embeds: embeds.length ? embeds : [newEmbed()] };
+  }
+
+  // ───────── Markdown Discord (aperçu) ─────────
+  function md(src) {
+    if (!src) return '';
+    const keep = [];
+    const hold = (html) => { keep.push(html); return `\u0000${keep.length - 1}\u0000`; };
+    let t = esc(src);
+    t = t.replace(/```(?:[\w+-]+\n)?([\s\S]*?)```/g, (_, c) => hold(`<pre>${c.replace(/^\n|\n$/g, '')}</pre>`));
+    t = t.replace(/`([^`\n]+)`/g, (_, c) => hold(`<code>${c}</code>`));
+    t = t.replace(/\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)/g, (_, txt, url) => hold(`<a href="${url}" target="_blank" rel="noopener">${txt}</a>`));
+    t = t.replace(/https?:\/\/[^\s<]+/g, (url) => hold(`<a href="${url}" target="_blank" rel="noopener">${url}</a>`));
+    t = t.replace(/&lt;a?:(\w+):(\d+)&gt;/g, (_, n, id) => hold(`<img class="emoji" alt=":${n}:" src="https://cdn.discordapp.com/emojis/${id}.webp?size=48">`));
+    t = t.replace(/&lt;@!?(\d+)&gt;/g, () => hold('<span class="mention">@membre</span>'));
+    t = t.replace(/&lt;@&amp;(\d+)&gt;/g, () => hold('<span class="mention">@rôle</span>'));
+    t = t.replace(/&lt;#(\d+)&gt;/g, () => hold('<span class="mention"># salon</span>'));
+    t = t.replace(/&lt;t:(\d+)(?::\w)?&gt;/g, (_, s) => hold(`<code>${new Date(s * 1000).toLocaleString('fr-FR')}</code>`));
+    t = t.replace(/@(everyone|here)/g, (_, w) => hold(`<span class="mention">@${w}</span>`));
+    t = t.replace(/\*\*\*(.+?)\*\*\*/g, '<b><i>$1</i></b>')
+      .replace(/\*\*(.+?)\*\*/g, '<b>$1</b>')
+      .replace(/__(.+?)__/g, '<u>$1</u>')
+      .replace(/(^|[^*])\*(?!\s)(.+?)\*/g, '$1<i>$2</i>')
+      .replace(/(^|\W)_(.+?)_(?=\W|$)/g, '$1<i>$2</i>')
+      .replace(/~~(.+?)~~/g, '<s>$1</s>')
+      .replace(/\|\|(.+?)\|\|/g, '<span class="spoiler">$1</span>');
+
+    const lines = t.split('\n');
+    let out = '';
+    lines.forEach((line, i) => {
+      let m, block = true, html;
+      if ((m = line.match(/^(#{1,3}) (.+)/))) html = `<div class="h${m[1].length}">${m[2]}</div>`;
+      else if ((m = line.match(/^-# (.+)/))) html = `<div class="sub">${m[1]}</div>`;
+      else if ((m = line.match(/^&gt; ?(.*)/))) html = `<div class="quote">${m[1] || '&nbsp;'}</div>`;
+      else if ((m = line.match(/^\s*[-*] (.+)/))) html = `<div class="li">• ${m[1]}</div>`;
+      else { html = line; block = false; }
+      out += html + (!block && i < lines.length - 1 ? '<br>' : '');
+    });
+    return out.replace(/\u0000(\d+)\u0000/g, (_, i) => keep[i]);
+  }
+
+  // ───────── Aperçu ─────────
+  function fieldLayout(fields) {
+    // Discord : jusqu'à 3 champs « inline » par ligne
+    const spans = []; let run = [];
+    const flush = () => { const w = 12 / run.length; run.forEach(() => spans.push(w)); run = []; };
+    fields.forEach((f) => { if (f.inline) { run.push(f); if (run.length === 3) flush(); } else { if (run.length) flush(); spans.push(12); } });
+    if (run.length) flush();
+    return spans;
+  }
+
+  function renderPreview() {
+    const p = toPayload(state);
+    const now = new Date();
+    const time = `Aujourd’hui à ${now.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}`;
+    const embeds = (p.embeds ?? []).map((e) => {
+      const fields = e.fields ?? [];
+      const spans = fieldLayout(fields);
+      let col = 1;
+      const fieldsHtml = fields.map((f, i) => {
+        const span = spans[i];
+        if (col + span - 1 > 12 || !f.inline) col = 1;
+        const html = `<div class="e-field" style="grid-column:${col} / span ${span}"><div class="n">${md(f.name)}</div><div>${md(f.value)}</div></div>`;
+        col = f.inline ? col + span : 1;
+        if (col > 12) col = 1;
+        return html;
+      }).join('');
+      const footerBits = [e.footer?.text ? esc(e.footer.text) : '', e.timestamp ? time : ''].filter(Boolean).join(' • ');
+      return `<div class="dc-embed" style="border-left-color:${e.color != null ? intToColor(e.color) : '#1e1f22'}">
+        <div class="e-main">
+          ${e.author ? `<div class="e-author">${e.author.icon_url ? `<img src="${esc(e.author.icon_url)}" alt="">` : ''}${e.author.url ? `<a href="${esc(e.author.url)}" target="_blank" rel="noopener" style="color:#fff">${esc(e.author.name)}</a>` : esc(e.author.name)}</div>` : ''}
+          ${e.title ? `<div class="e-title">${e.url ? `<a href="${esc(e.url)}" target="_blank" rel="noopener">${md(e.title)}</a>` : md(e.title)}</div>` : ''}
+          ${e.description ? `<div class="e-desc">${md(e.description)}</div>` : ''}
+          ${fields.length ? `<div class="e-fields">${fieldsHtml}</div>` : ''}
+        </div>
+        ${e.thumbnail ? `<img class="e-thumb" src="${esc(e.thumbnail.url)}" alt="">` : '<span></span>'}
+        ${e.image ? `<img class="e-image" src="${esc(e.image.url)}" alt="">` : ''}
+        ${footerBits ? `<div class="e-footer">${e.footer?.icon_url ? `<img src="${esc(e.footer.icon_url)}" alt="">` : ''}<span>${footerBits}</span></div>` : ''}
+      </div>`;
+    }).join('');
+
+    $('#preview').innerHTML = `<div class="dc-msg">
+      <div class="dc-avatar" style="background-image:url(raw-logo.gif)"></div>
+      <div class="dc-body">
+        <div class="dc-head"><span class="dc-name">RAW BOT</span><span class="dc-tag">APP</span><span class="dc-time">${time}</span></div>
+        ${p.content ? `<div class="dc-content">${md(p.content)}</div>` : ''}
+        ${embeds || (p.content ? '' : '<div class="dc-content" style="color:var(--dc-muted)">Message vide : remplis au moins un champ.</div>')}
+      </div>
+    </div>`;
+  }
+
+  // ───────── Éditeur ─────────
+  const count = (path, max) => {
+    const len = (getPath(state, path) ?? '').length;
+    return `<em data-count="${path}" data-max="${max}" class="${len > max ? 'over' : ''}">${len}/${max}</em>`;
+  };
+  const text = (label, path, max, ph = '') =>
+    `<label class="f"><span>${label}${max ? count(path, max) : ''}</span><input type="text" data-path="${path}" value="${esc(getPath(state, path))}" placeholder="${esc(ph)}"></label>`;
+  const url = (label, path, ph = 'https://…') =>
+    `<label class="f"><span>${label}</span><input type="url" data-path="${path}" value="${esc(getPath(state, path))}" placeholder="${ph}"></label>`;
+  const area = (label, path, max, rows = 4, ph = '') =>
+    `<label class="f"><span>${label}${count(path, max)}</span><textarea rows="${rows}" data-path="${path}" placeholder="${esc(ph)}">${esc(getPath(state, path))}</textarea></label>`;
+
+  function embedTotal(e) {
+    return e.title.length + e.description.length + e.author.name.length + e.footer.text.length +
+      e.fields.reduce((n, f) => n + f.name.length + f.value.length, 0);
+  }
+
+  function renderEditor() {
+    const embedsHtml = state.embeds.map((e, i) => {
+      const p = `embeds.${i}`;
+      const fields = e.fields.map((f, j) => `
+        <div class="field-box">
+          <div class="fb-head"><span>Champ ${j + 1}</span>
+            <span class="actions">
+              ${j > 0 ? `<button class="btn small" data-act="field-up" data-i="${i}" data-j="${j}" title="Monter">↑</button>` : ''}
+              <button class="btn small danger" data-act="field-del" data-i="${i}" data-j="${j}">Supprimer</button>
+            </span>
+          </div>
+          ${text('Nom', `${p}.fields.${j}.name`, LIMITS.fieldName)}
+          ${area('Valeur', `${p}.fields.${j}.value`, LIMITS.fieldValue, 2)}
+          <label class="check"><input type="checkbox" data-path="${p}.fields.${j}.inline" ${f.inline ? 'checked' : ''}> En ligne (côte à côte)</label>
+        </div>`).join('');
+
+      return `<div class="card">
+        <div class="card-head">
+          <span class="swatch" style="background:${esc(e.color)}"></span>
+          <h3>Embed ${state.embeds.length > 1 ? i + 1 : ''}</h3>
+          <span class="total" data-total="${i}">${embedTotal(e)}/${LIMITS.total}</span>
+          ${state.embeds.length > 1 ? `<button class="btn small danger" data-act="embed-del" data-i="${i}">Supprimer</button>` : ''}
+        </div>
+        <div class="row-3">
+          <label class="f"><span>Couleur</span>
+            <div class="color-input"><input type="color" data-path="${p}.color" value="${esc(e.color)}"></div>
+          </label>
+          ${text('Titre', `${p}.title`, LIMITS.title)}
+        </div>
+        ${url('Lien du titre', `${p}.url`)}
+        ${area('Description', `${p}.description`, LIMITS.description, 6, 'Markdown Discord : **gras**, *italique*, __souligné__, `code`, > citation, # titre…')}
+
+        <details ${e.author.name ? 'open' : ''}><summary>Auteur</summary>
+          ${text('Nom', `${p}.author.name`, LIMITS.author)}
+          <div class="row">${url('Lien', `${p}.author.url`)}${url('Icône (URL image)', `${p}.author.icon_url`)}</div>
+        </details>
+
+        <details ${e.fields.length ? 'open' : ''}><summary>Champs (${e.fields.length}/${LIMITS.fields})</summary>
+          ${fields}
+          ${e.fields.length < LIMITS.fields ? `<button class="btn small" data-act="field-add" data-i="${i}">+ Ajouter un champ</button>` : ''}
+        </details>
+
+        <details ${e.thumbnail || e.image ? 'open' : ''}><summary>Images</summary>
+          <div class="row">${url('Miniature (en haut à droite)', `${p}.thumbnail`)}${url('Grande image', `${p}.image`)}</div>
+        </details>
+
+        <details ${e.footer.text ? 'open' : ''}><summary>Pied de page</summary>
+          ${text('Texte', `${p}.footer.text`, LIMITS.footer)}
+          ${url('Icône (URL image)', `${p}.footer.icon_url`)}
+          <label class="check"><input type="checkbox" data-path="${p}.timestamp" ${e.timestamp ? 'checked' : ''}> Afficher l'heure d'envoi</label>
+        </details>
+      </div>`;
+    }).join('');
+
+    $('#editor').innerHTML = `
+      <h2 class="section">Message</h2>
+      <div class="card">
+        ${area('Texte au-dessus de l’embed (optionnel)', 'content', LIMITS.content, 2, 'Ex : @everyone Nouvelle annonce !')}
+      </div>
+      <h2 class="section">Embeds</h2>
+      ${embedsHtml}
+      <div class="actions">
+        ${state.embeds.length < LIMITS.embeds ? '<button class="btn" data-act="embed-add">+ Ajouter un embed</button>' : ''}
+      </div>
+      <p class="hint" style="margin-top:20px">Les images doivent être des liens directs (https://… .png/.jpg/.gif). Ton brouillon est gardé automatiquement dans ce navigateur.</p>`;
+  }
+
+  function refreshCounters() {
+    document.querySelectorAll('[data-count]').forEach((el) => {
+      const len = (getPath(state, el.dataset.count) ?? '').length;
+      el.textContent = `${len}/${el.dataset.max}`;
+      el.classList.toggle('over', len > Number(el.dataset.max));
+    });
+    document.querySelectorAll('[data-total]').forEach((el) => {
+      const n = embedTotal(state.embeds[el.dataset.total]);
+      el.textContent = `${n}/${LIMITS.total}`;
+      el.classList.toggle('over', n > LIMITS.total);
+    });
+    document.querySelectorAll('.card-head .swatch').forEach((el, i) => { el.style.background = state.embeds[i]?.color; });
+  }
+
+  const update = () => { renderPreview(); refreshCounters(); store.set(state); };
+  const rebuild = () => { renderEditor(); update(); };
+
+  $('#editor').addEventListener('input', (ev) => {
+    const el = ev.target; const path = el.dataset.path; if (!path) return;
+    setPath(state, path, el.type === 'checkbox' ? el.checked : el.value);
+    update();
+  });
+
+  $('#editor').addEventListener('click', (ev) => {
+    const b = ev.target.closest('[data-act]'); if (!b) return;
+    const i = Number(b.dataset.i), j = Number(b.dataset.j);
+    switch (b.dataset.act) {
+      case 'field-add': state.embeds[i].fields.push({ name: '', value: '', inline: false }); break;
+      case 'field-del': state.embeds[i].fields.splice(j, 1); break;
+      case 'field-up': { const f = state.embeds[i].fields; [f[j - 1], f[j]] = [f[j], f[j - 1]]; break; }
+      case 'embed-add': state.embeds.push(newEmbed()); break;
+      case 'embed-del': state.embeds.splice(i, 1); break;
+    }
+    rebuild();
+  });
+
+  // ───────── Export / import ─────────
+  document.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', () => b.closest('dialog').close()));
+
+  $('#btn-export').addEventListener('click', async () => {
+    const payload = toPayload(state);
+    if (!payload.content && !payload.embeds) return toast('Le message est vide.');
+    const over = state.embeds.some((e) => embedTotal(e) > LIMITS.total);
+    if (over) return toast('Un embed dépasse 6000 caractères.');
+    const code = await encode(payload);
+    $('#export-code').value = code;
+    $('#export-size').textContent = code.length > 4000
+      ? `⚠️ Code trop long (${code.length}/4000 caractères) : réduis un peu le texte.`
+      : `${code.length}/4000 caractères`;
+    $('#dlg-export').showModal();
+  });
+
+  const copy = async (txt, msg) => {
+    try { await navigator.clipboard.writeText(txt); toast(msg); }
+    catch { $('#export-code').select(); document.execCommand('copy'); toast(msg); }
+  };
+  $('#btn-copy').addEventListener('click', () => copy($('#export-code').value, 'Code copié !'));
+  $('#btn-copy-link').addEventListener('click', () => {
+    const link = location.href.split('#')[0] + '#' + $('#export-code').value;
+    copy(link, 'Lien copié !');
+  });
+
+  $('#btn-import').addEventListener('click', () => { $('#import-error').textContent = ''; $('#import-code').value = ''; $('#dlg-import').showModal(); });
+  $('#btn-do-import').addEventListener('click', async () => {
+    try {
+      state = fromPayload(await decode($('#import-code').value));
+      rebuild(); $('#dlg-import').close(); toast('Embed importé !');
+    } catch (e) { $('#import-error').textContent = 'Code illisible : ' + e.message; }
+  });
+
+  $('#btn-reset').addEventListener('click', () => {
+    if (!confirm('Effacer l’embed actuel ?')) return;
+    state = { content: '', embeds: [newEmbed()] }; rebuild();
+  });
+
+  // ───────── Démarrage : code dans l'URL (#RAW1:…) > brouillon > exemple ─────────
+  async function loadFromHash() {
+    const hash = decodeURIComponent(location.hash.slice(1));
+    if (!hash.startsWith('RAW1:')) return false;
+    try { state = fromPayload(await decode(hash)); toast('Embed chargé depuis le lien'); }
+    catch { toast('Lien d’embed invalide'); }
+    history.replaceState(null, '', location.pathname);
+    return true;
+  }
+  window.addEventListener('hashchange', async () => { if (await loadFromHash()) rebuild(); });
+
+  (async () => {
+    if (!(await loadFromHash())) {
+      const draft = store.get();
+      if (draft?.embeds) state = draft;
+    }
+    rebuild();
+  })();
+})();
+</script>
+</body>
+</html>
